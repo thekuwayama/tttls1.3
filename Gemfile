@@ -3,8 +3,6 @@
 source 'https://rubygems.org'
 
 gem 'logger'
-# OpenSSL::HPKE is expected in openssl 4.0.3 (unreleased); use master until available
-gem 'openssl', github: 'ruby/openssl'
 
 group :development do
   gem 'base64'

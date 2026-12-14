@@ -25,6 +25,5 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency 'bundler'
   spec.add_dependency             'ech_config', '~> 0.1.0'
   spec.add_dependency             'logger'
-  # TODO: tighten to '>= 4.0.3' once ruby/openssl releases OpenSSL::HPKE
-  spec.add_dependency             'openssl', '>= 4'
+  spec.add_dependency             'openssl', '>= 4.1.0'
 end
