@@ -47,6 +47,8 @@ RSpec.describe Client do
               + "-accept #{PORT} " \
               + opt
         pid = spawn('docker run ' \
+                    + '--init ' \
+                    + '--rm ' \
                     + "--volume #{FIXTURES_DIR}:/tmp " \
                     + "--publish #{PORT}:#{PORT} " \
                     + 'thekuwayama/openssl ' + cmd)
