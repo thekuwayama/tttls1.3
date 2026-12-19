@@ -321,6 +321,7 @@ module TTTLS13
     end
 
     def self.aead_id2overhead_len(aead_id)
+      # https://datatracker.ietf.org/doc/html/rfc9180#section-7.3
       case aead_id
       when 0x0001, 0x0002, 0x0003 # AES-128-GCM, AES-256-GCM, ChaCha20Poly1305
         16
