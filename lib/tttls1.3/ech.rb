@@ -322,10 +322,8 @@ module TTTLS13
 
     def self.aead_id2overhead_len(aead_id)
       case aead_id
-      when 0x0001, 0x0003 # AES-128-GCM, ChaCha20Poly1305
+      when 0x0001, 0x0002, 0x0003 # AES-128-GCM, AES-256-GCM, ChaCha20Poly1305
         16
-      when 0x0002 # AES-256-GCM
-        32
       end
     end
 
