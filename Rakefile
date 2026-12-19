@@ -228,7 +228,7 @@ RuboCop::RakeTask.new
 RSpec::Core::RakeTask.new(:spec)
 
 desc 'interoperability test between openssl'
-task interop: %i[interop:client interop:server]
+task interop: %i[interop:client interop:server interop:ech_client]
 
 namespace :interop do
   desc 'interoperability test: TTTLS13::Client'
@@ -239,6 +239,11 @@ namespace :interop do
   desc 'interoperability test: TTTLS13::Server'
   RSpec::Core::RakeTask.new(:server) do |t|
     t.pattern = Dir.glob('interop/server_spec.rb')
+  end
+
+  desc 'interoperability test: TTTLS13::Client with ECH'
+  RSpec::Core::RakeTask.new(:ech_client) do |t|
+    t.pattern = Dir.glob('interop/ech_client_spec.rb')
   end
 end
 

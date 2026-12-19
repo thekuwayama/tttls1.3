@@ -30,3 +30,9 @@ def wait_to_listen(host, port, verbose)
     break
   end
 end
+
+def parse_echconfigs_pem(pem)
+  s = pem.gsub(/-----(BEGIN|END) ECHCONFIG-----/, '').gsub("\n", '')
+  b = s.unpack1('m')
+  ECHConfig.decode_vectors(b.slice(2..))
+end
