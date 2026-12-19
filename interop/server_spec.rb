@@ -231,6 +231,7 @@ RSpec.describe Server do
               + '-quiet ' \
               + opt
         'docker run ' \
+        + '--rm ' \
         + "--volume #{FIXTURES_DIR}:/tmp " \
         + "--add-host=local:#{ip} thekuwayama/openssl " \
         + "sh -c \"#{cmd}\" 2>&1 >/dev/null"
