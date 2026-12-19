@@ -196,6 +196,70 @@ RSpec.describe ECHClientHello do
     end
   end
 
+  context 'offer_ech' do
+    let(:key) do
+      OpenSSL::PKey.generate_key('X25519')
+    end
+
+    let(:inner) do
+      Message::ClientHello.new(
+        cipher_suites: CipherSuites.new([CipherSuite::TLS_AES_128_GCM_SHA256]),
+        extensions: Message::Extensions.new(
+          [
+            Message::Extension::ServerName.new('example.com'),
+            Message::Extension::ECHClientHello.new_inner
+          ]
+        )
+      )
+    end
+
+    def ech_config_with(cipher_suite)
+      hkc = ECHConfig::ECHConfigContents::HpkeKeyConfig
+      ECHConfig.new(
+        "\xfe\x0d",
+        ECHConfig::ECHConfigContents.new(
+          hkc.new(
+            0,
+            hkc::HpkeKemId.new(0x0020),
+            hkc::HpkePublicKey.new(key.raw_public_key),
+            [cipher_suite]
+          ),
+          32,
+          'localhost',
+          ECHConfig::ECHConfigContents::Extensions.new([])
+        )
+      )
+    end
+
+    def offer_and_open(aead_id)
+      hscs = ECHConfig::ECHConfigContents::HpkeKeyConfig::HpkeSymmetricCipherSuite
+      cs = hscs.new(hscs::HpkeKdfId.new(0x0001), hscs::HpkeAeadId.new(aead_id))
+      ech_config = ech_config_with(cs)
+      outer, = ECH.offer_ech(inner, ech_config, proc { |_| cs })
+      ech = outer.extensions[Message::ExtensionType::ENCRYPTED_CLIENT_HELLO]
+      aad = outer.serialize[4..]
+                 .sub(ech.payload, "\x00" * ech.payload.length)
+
+      receiver = OpenSSL::HPKE::Context::Receiver.new(
+        OpenSSL::HPKE::Suite.new(0x0020, 0x0001, aead_id)
+      )
+      receiver.decap(ech.enc, key, "tls ech\x00" + ech_config.encode)
+      receiver.open(aad, ech.payload)
+    end
+
+    it 'should be opened, if AEAD is AES-128-GCM' do
+      expect { offer_and_open(0x0001) }.not_to raise_error
+    end
+
+    it 'should be opened, if AEAD is AES-256-GCM' do
+      expect { offer_and_open(0x0002) }.not_to raise_error
+    end
+
+    it 'should be opened, if AEAD is ChaCha20Poly1305' do
+      expect { offer_and_open(0x0003) }.not_to raise_error
+    end
+  end
+
   let(:key_config) do
     hkc = ECHConfig::ECHConfigContents::HpkeKeyConfig
     hkc.new(
