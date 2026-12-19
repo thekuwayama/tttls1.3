@@ -5,6 +5,7 @@ require 'rubocop/rake_task'
 require 'rspec/core/rake_task'
 require 'openssl'
 require 'fileutils'
+require 'ech_config'
 
 TMP_DIR    = __dir__ + '/tmp'
 CA_KEY     = TMP_DIR + '/ca.key'
@@ -13,7 +14,10 @@ INTER_KEY  = TMP_DIR + '/intermediate.key'
 INTER_CRT  = TMP_DIR + '/intermediate.crt'
 SERVER_KEY = TMP_DIR + '/server.key'
 SERVER_CRT = TMP_DIR + '/server.crt'
-certs = [CA_KEY, CA_CRT, INTER_KEY, INTER_CRT, SERVER_KEY, SERVER_CRT]
+ECH_KEY    = TMP_DIR + '/echkey.pem'
+ECH_CONFIG = TMP_DIR + '/echconfig.pem'
+certs = [CA_KEY, CA_CRT, INTER_KEY, INTER_CRT, SERVER_KEY, SERVER_CRT,
+         ECH_KEY, ECH_CONFIG]
 
 directory TMP_DIR
 
@@ -174,6 +178,41 @@ file SERVER_CRT => [TMP_DIR, INTER_CRT, SERVER_KEY] do
   File.write(SERVER_CRT, server_crt.to_pem)
 end
 
+file ECH_KEY => TMP_DIR do
+  puts "generate #{ECH_KEY}..."
+  ech_key = OpenSSL::PKey.generate_key('X25519')
+
+  contents = ECHConfig::ECHConfigContents
+  key_config = contents::HpkeKeyConfig
+  cipher_suite = key_config::HpkeSymmetricCipherSuite
+  echconfig = ECHConfig.new(
+    "\xfe\x0d".b,
+    contents.new(
+      key_config.new(
+        OpenSSL::Random.random_bytes(1).unpack1('C'),
+        key_config::HpkeKemId.new(0x0020),
+        key_config::HpkePublicKey.new(ech_key.raw_public_key),
+        [
+          cipher_suite.new(
+            cipher_suite::HpkeKdfId.new(0x0001),
+            cipher_suite::HpkeAeadId.new(0x0001)
+          )
+        ]
+      ),
+      0,
+      'localhost',
+      contents::Extensions.new
+    )
+  )
+  File.write(ECH_KEY, ech_key.private_to_pem + ECHConfigList.new([echconfig]).to_pem)
+end
+
+file ECH_CONFIG => [TMP_DIR, ECH_KEY] do
+  puts "generate #{ECH_CONFIG}..."
+  pem = File.read(ECH_KEY)[/-----BEGIN ECHCONFIG-----.+?-----END ECHCONFIG-----\n/m]
+  File.write(ECH_CONFIG, pem)
+end
+
 desc 'generate ' + certs.map { |path| File.basename(path) }.join(', ')
 task gen_certs: certs
 
@@ -189,7 +228,7 @@ RuboCop::RakeTask.new
 RSpec::Core::RakeTask.new(:spec)
 
 desc 'interoperability test between openssl'
-task interop: %i[interop:client interop:server]
+task interop: %i[interop:client interop:server interop:ech_client]
 
 namespace :interop do
   desc 'interoperability test: TTTLS13::Client'
@@ -200,6 +239,11 @@ namespace :interop do
   desc 'interoperability test: TTTLS13::Server'
   RSpec::Core::RakeTask.new(:server) do |t|
     t.pattern = Dir.glob('interop/server_spec.rb')
+  end
+
+  desc 'interoperability test: TTTLS13::Client with ECH'
+  RSpec::Core::RakeTask.new(:ech_client) do |t|
+    t.pattern = Dir.glob('interop/ech_client_spec.rb')
   end
 end
 
